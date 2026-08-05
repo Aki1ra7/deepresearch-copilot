@@ -1,0 +1,29 @@
+﻿metric_id,period_start,period_end,geography,robot_segment,metric_name,metric_value,unit,yoy_pct,data_type,is_synthetic,source_name,source_url,source_note
+MET001,2024-01-01,2024-12-31,中国,工业机器人,规模以上工业企业工业机器人产量,556000,台（套）,14.2,official_public,false,国家统计局《中华人民共和国2024年国民经济和社会发展统计公报》,https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html,公开锚点；统计口径以国家统计局原文为准，不与 IFR 安装量直接相加或比较
+MET002,2024-01-01,2024-12-31,全球,工业机器人,工业机器人新增安装量,542000,台,,official_public,false,"International Federation of Robotics, World Robotics 2025",https://ifr.org/worldrobotics/report-2025,公开锚点；数值为 IFR 对 2024 年全球安装量的摘要
+MET003,2024-01-01,2024-12-31,中国,工业机器人,工业机器人新增安装量,295000,台,,official_public,false,"International Federation of Robotics, World Robotics 2025",https://ifr.org/worldrobotics/report-2025,公开锚点；数值为 IFR 对 2024 年中国市场安装量的摘要
+MET004,2024-01-01,2024-12-31,亚洲,工业机器人,全球新增安装量占比,74,%,,official_public,false,"International Federation of Robotics, World Robotics 2025",https://ifr.org/worldrobotics/report-2025,公开锚点；百分比按 IFR 摘要记录
+MET005,2024-01-01,2024-03-31,华东,工业机器人,市场需求景气指数,114.6,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET006,2024-01-01,2024-03-31,华南,协作机器人,市场需求景气指数,110.1,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET007,2024-01-01,2024-03-31,华北,移动机器人,市场需求景气指数,105.3,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET008,2024-04-01,2024-06-30,华东,协作机器人,市场需求景气指数,116.5,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET009,2024-04-01,2024-06-30,华南,移动机器人,市场需求景气指数,114,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET010,2024-04-01,2024-06-30,华北,具身智能,市场需求景气指数,105.2,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET011,2024-07-01,2024-09-30,华东,移动机器人,市场需求景气指数,120,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET012,2024-07-01,2024-09-30,华南,具身智能,市场需求景气指数,119,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET013,2024-07-01,2024-09-30,华北,工业机器人,市场需求景气指数,109.5,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET014,2024-10-01,2024-12-31,华东,具身智能,市场需求景气指数,124.7,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET015,2024-10-01,2024-12-31,华南,工业机器人,市场需求景气指数,123.2,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET016,2024-10-01,2024-12-31,华北,协作机器人,市场需求景气指数,114.6,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET017,2025-01-01,2025-03-31,华东,工业机器人,市场需求景气指数,131.2,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET018,2025-01-01,2025-03-31,华南,协作机器人,市场需求景气指数,123.9,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET019,2025-01-01,2025-03-31,华北,移动机器人,市场需求景气指数,117,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET020,2025-04-01,2025-06-30,华东,协作机器人,市场需求景气指数,132.9,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET021,2025-04-01,2025-06-30,华南,移动机器人,市场需求景气指数,128.5,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET022,2025-04-01,2025-06-30,华北,具身智能,市场需求景气指数,122.8,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET023,2025-07-01,2025-09-30,华东,移动机器人,市场需求景气指数,137.6,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET024,2025-07-01,2025-09-30,华南,具身智能,市场需求景气指数,133.6,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET025,2025-07-01,2025-09-30,华北,工业机器人,市场需求景气指数,127.2,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET026,2025-10-01,2025-12-31,华东,具身智能,市场需求景气指数,140.3,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET027,2025-10-01,2025-12-31,华南,工业机器人,市场需求景气指数,139.3,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模
+MET028,2025-10-01,2025-12-31,华北,协作机器人,市场需求景气指数,128.9,指数（2024Q1附近=100）,,synthetic_planning,true,DeepSearch Robotics Demo Generator,,用于演示趋势分析的仿真规划数据，不代表真实市场规模

@@ -1,0 +1,22 @@
+{
+  "dataset_name": "DeepSearch Robotics Demo Dataset",
+  "version": "1.0.0",
+  "generated_at": "2026-07-27",
+  "seed": 20260727,
+  "public_anchor_rows": 4,
+  "synthetic_rows": 880,
+  "row_counts": {
+    "robot_market_metrics": 28,
+    "robot_companies": 10,
+    "robot_customers": 60,
+    "robot_company_financials": 18,
+    "robot_products": 24,
+    "robot_sales_orders": 720,
+    "robot_inventory": 24
+  },
+  "files": {
+    "csv_directory": "structured/",
+    "mysql_seed": "mysql/robotics_demo.sql",
+    "workbook": "../../outputs/robotics-demo-dataset-20260727/机器人行业Demo数据集.xlsx"
+  }
+}

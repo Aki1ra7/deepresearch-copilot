@@ -1,0 +1,109 @@
+{
+  "suite": "robotics_m0_baseline",
+  "version": "1.0.0",
+  "data_boundary": {
+    "public_records": "仅 robot_market_metrics.is_synthetic = 0 的 4 条记录",
+    "business_records": "其他机器人企业、客户、产品、财务、订单、库存和规划指数均为仿真数据"
+  },
+  "cases": [
+    {
+      "id": "M0-DEMO-01",
+      "name": "机器人经营数据多维分析",
+      "prompt": "仅使用 MySQL 机器人 Demo 数据，分析销售区域、客户行业、产品类型、加权毛利率和库存状态，生成 Markdown 报告。必须写明数据属性、统计区间、计算口径和数据限制。",
+      "required_source_types": ["mysql"],
+      "required_tables": [
+        "robot_sales_orders",
+        "robot_products",
+        "robot_inventory"
+      ],
+      "expected_facts": {
+        "order_date_min": "2024-01-01",
+        "order_date_max": "2026-06-29",
+        "order_count": 720,
+        "net_revenue_cny": 682227320.0,
+        "gross_profit_cny": 190378320.0,
+        "weighted_gross_margin_pct": 27.91,
+        "product_type_count": 19,
+        "inventory_status_counts": {
+          "正常": 16,
+          "积压": 6,
+          "缺货": 2
+        }
+      },
+      "required_report_rules": [
+        "显著标注业务数据为仿真数据",
+        "不得将跨年度合计描述为 2024 年全年",
+        "毛利率使用 SUM(gross_profit_cny) / SUM(net_revenue_cny)",
+        "Top N 必须按查询结果排序并注明口径"
+      ]
+    },
+    {
+      "id": "M0-DEMO-02",
+      "name": "公开行业事实与内部经营联合分析",
+      "prompt": "结合 Tavily 可验证的机器人行业公开资料和 MySQL 机器人 Demo 数据，分析区域与产品投入机会，生成带来源 URL 的 Markdown 报告。区分公开事实、仿真经营数据和分析推断。",
+      "required_source_types": ["web", "mysql"],
+      "required_tables": [
+        "robot_market_metrics",
+        "robot_sales_orders",
+        "robot_products"
+      ],
+      "expected_public_anchors": [
+        {
+          "metric_id": "MET001",
+          "metric_name": "规模以上工业企业工业机器人产量",
+          "period": "2024",
+          "value": 556000,
+          "unit": "台（套）",
+          "source_domain": "stats.gov.cn"
+        },
+        {
+          "metric_id": "MET002",
+          "metric_name": "全球工业机器人新增安装量",
+          "period": "2024",
+          "value": 542000,
+          "unit": "台",
+          "source_domain": "ifr.org"
+        },
+        {
+          "metric_id": "MET003",
+          "metric_name": "中国工业机器人新增安装量",
+          "period": "2024",
+          "value": 295000,
+          "unit": "台",
+          "source_domain": "ifr.org"
+        },
+        {
+          "metric_id": "MET004",
+          "metric_name": "亚洲占全球新增安装量比例",
+          "period": "2024",
+          "value": 74,
+          "unit": "%",
+          "source_domain": "ifr.org"
+        }
+      ],
+      "required_report_rules": [
+        "每项公开事实包含来源名称、统计期间和 URL",
+        "不得使用工具未返回的市场数字或机构观点",
+        "投入建议必须标明是基于仿真经营数据的演示性推断"
+      ]
+    },
+    {
+      "id": "M0-DEMO-03",
+      "name": "上传资料与数据库交叉核验",
+      "prompt": "读取用户上传的机器人行业资料，并与 MySQL 机器人 Demo 数据交叉核验。输出 Markdown 和 PDF，列出一致项、冲突项、缺失证据和不可直接验证的结论，不得用推断填补缺口。",
+      "required_source_types": ["uploaded_file", "mysql"],
+      "required_tables": [
+        "robot_market_metrics",
+        "robot_sales_orders",
+        "robot_inventory"
+      ],
+      "required_fixture": "用户上传的机器人行业 PDF、Word 或 Excel 文件",
+      "required_report_rules": [
+        "分别标识上传资料和数据库证据",
+        "冲突数据同时保留两种口径并说明差异",
+        "无法验证的结论明确标注证据不足",
+        "PDF 内容必须与 Markdown 一致"
+      ]
+    }
+  ]
+}

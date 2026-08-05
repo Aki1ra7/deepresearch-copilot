@@ -1,0 +1,52 @@
+# DeepSearch Agents 本地 MySQL 教学环境
+#
+# 推荐在项目根目录执行：docker compose --env-file .env -f docker/docker-compose.yaml up -d mysql
+# 首次启动时，药品教学 SQL 和机器人行业 Demo SQL 会被自动导入到 deepsearch_db。
+# 如果数据卷已存在，MySQL 不会重复执行初始化脚本，需要重建 volume 才会重新导入。
+
+name: deepsearch-agents
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: deepsearch-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-deepsearch_db}
+      TZ: Asia/Shanghai
+    # 与 Python 连接配置保持一致，避免中文字段或日期时间在导入、查询时出现偏差
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --sql-mode=TRADITIONAL
+    ports:
+      # .env.example 默认使用 3307，避免和本机已有 MySQL 的 3306 端口冲突
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - deepsearch_mysql_data:/var/lib/mysql
+      # 只读挂载初始化 SQL，容器首次创建数据目录时会自动执行
+      - ./mysql/mysql.sql:/docker-entrypoint-initdb.d/01-init-pharma.sql:ro
+      # 机器人行业 Demo 数据独立初始化；使用表名前缀避免覆盖原有药品教学表
+      - ../data/robotics_demo/mysql/robotics_demo.sql:/docker-entrypoint-initdb.d/02-init-robotics.sql:ro
+      # M1-1 任务状态、失败原因和产物元数据持久化表
+      - ./mysql/03-init-task-store.sql:/docker-entrypoint-initdb.d/03-init-task-store.sql:ro
+      # M2-1 结构化证据、结论和引用关系表
+      - ./mysql/04-init-evidence-store.sql:/docker-entrypoint-initdb.d/04-init-evidence-store.sql:ro
+      # M2-3 结构化研究计划
+      - ./mysql/05-init-research-plan.sql:/docker-entrypoint-initdb.d/05-init-research-plan.sql:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  deepsearch_mysql_data:

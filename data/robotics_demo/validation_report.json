@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-07-27",
+  "seed": 20260727,
+  "relation_checks": {
+    "product_company_fk": true,
+    "financial_company_fk": true,
+    "order_customer_fk": true,
+    "order_product_fk": true,
+    "inventory_product_fk": true
+  },
+  "duplicate_primary_keys": false,
+  "formula_error_count": 0,
+  "public_anchor_rows": 4,
+  "synthetic_rows": 880,
+  "row_counts": {
+    "robot_market_metrics": 28,
+    "robot_companies": 10,
+    "robot_customers": 60,
+    "robot_company_financials": 18,
+    "robot_products": 24,
+    "robot_sales_orders": 720,
+    "robot_inventory": 24
+  }
+}
