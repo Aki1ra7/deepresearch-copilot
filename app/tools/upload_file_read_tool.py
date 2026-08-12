@@ -13,6 +13,7 @@ from langchain_core.tools import tool
 
 from app.api.context import get_session_context
 from app.api.monitor import monitor
+from app.observability import traced_tool
 from app.utils.path_utils import resolve_path
 
 # 文档解析依赖按需导入：缺少某类依赖时，只影响对应文件格式，不影响工具整体注册
@@ -33,6 +34,7 @@ except ImportError:
 
 
 @tool
+@traced_tool("read_file_content", category="uploaded_file")
 def read_file_content(
     filename: Annotated[
         str, "要读取的文件名或路径（支持 .md, .docx, .pdf, .xlsx, .xls）"
@@ -70,7 +72,7 @@ def read_file_content(
         elif ext == ".docx":
             if docx is None:
                 return "错误：未安装 'python-docx' 库，无法读取 Word 文件。"
-            # python-docx 读取段落文本，适合课程中的普通 Word 附件
+            # python-docx 按段落读取普通 Word 研究附件
             doc = docx.Document(str(file_path))
             full_text = [para.text for para in doc.paragraphs]
             return "\n".join(full_text)
@@ -112,22 +114,3 @@ def read_file_content(
 
     except Exception as e:
         return f"读取文件出错: {str(e)}"
-
-
-if __name__ == "__main__":
-    # 本地调试入口：直接运行本文件可验证 Markdown、PDF 等上传文件读取效果
-    def get_session_context():
-        return "./examples/test_docs"
-
-    md_path = "sub_dir/测试文件.md"
-    pdf_path = "sub_dir/测试文件.pdf"
-
-    result = read_file_content.invoke({"filename": md_path})
-    print("===== 读取MD文件结果 =====")
-    print(result)
-
-    result_pdf = read_file_content.invoke(
-        {"filename": pdf_path, "instruction": "提取PDF文字"}
-    )
-    print("\n===== 读取PDF文件结果 =====")
-    print(result_pdf)

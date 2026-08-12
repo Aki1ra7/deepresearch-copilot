@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 from app.api import server
+from app.observability import InMemoryPerformanceRepository, InMemoryTraceRepository
 from app.research.models import (
     ResearchPlanDraft,
     ResearchPlanRecord,
@@ -26,6 +27,11 @@ class TaskRepository:
 
 
 class EvidenceRepository:
+    def initialize(self):
+        return None
+
+
+class QualityRepository:
     def initialize(self):
         return None
 
@@ -70,6 +76,13 @@ def test_plan_can_be_queried_by_task(monkeypatch) -> None:
     monkeypatch.setattr(server, "task_repository", TaskRepository())
     monkeypatch.setattr(server, "evidence_repository", EvidenceRepository())
     monkeypatch.setattr(server, "research_repository", ResearchRepository(plan_record()))
+    monkeypatch.setattr(server, "quality_repository", QualityRepository())
+    monkeypatch.setattr(server, "trace_repository", InMemoryTraceRepository())
+    monkeypatch.setattr(
+        server,
+        "performance_repository",
+        InMemoryPerformanceRepository(),
+    )
 
     with TestClient(server.app) as client:
         response = client.get(f"/api/tasks/{TASK_ID}/plan")
@@ -85,6 +98,13 @@ def test_plan_api_returns_404_for_unknown_task(monkeypatch) -> None:
     monkeypatch.setattr(server, "task_repository", TaskRepository())
     monkeypatch.setattr(server, "evidence_repository", EvidenceRepository())
     monkeypatch.setattr(server, "research_repository", ResearchRepository(None))
+    monkeypatch.setattr(server, "quality_repository", QualityRepository())
+    monkeypatch.setattr(server, "trace_repository", InMemoryTraceRepository())
+    monkeypatch.setattr(
+        server,
+        "performance_repository",
+        InMemoryPerformanceRepository(),
+    )
 
     with TestClient(server.app) as client:
         response = client.get(
@@ -92,4 +112,3 @@ def test_plan_api_returns_404_for_unknown_task(monkeypatch) -> None:
         )
 
     assert response.status_code == 404
-

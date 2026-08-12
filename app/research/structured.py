@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from typing import TypeVar
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel
+
+from app.evaluation.telemetry import record_model_message
+from app.observability import AgentTraceCallbackHandler
 
 
 StructuredModel = TypeVar("StructuredModel", bound=BaseModel)
@@ -35,6 +39,12 @@ async def invoke_structured_with_retry(
         method="json_mode",
         include_raw=True,
     )
+    trace_handler = AgentTraceCallbackHandler()
+    invoke_parameters = inspect.signature(structured_model.ainvoke).parameters
+    supports_config = "config" in invoke_parameters or any(
+        item.kind == inspect.Parameter.VAR_KEYWORD
+        for item in invoke_parameters.values()
+    )
     errors: list[str] = []
     for attempt in range(1, max_attempts + 1):
         retry_instruction = ""
@@ -44,12 +54,24 @@ async def invoke_structured_with_retry(
                 f"校验错误：{errors[-1][:1_000]}"
             )
         try:
-            response = await structured_model.ainvoke(
-                [
-                    SystemMessage(content=system_prompt),
-                    HumanMessage(content=user_prompt + retry_instruction),
-                ]
-            )
+            messages = [
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=user_prompt + retry_instruction),
+            ]
+            if supports_config:
+                response = await structured_model.ainvoke(
+                    messages,
+                    config={
+                        "callbacks": [trace_handler],
+                        "metadata": {"gen_ai.schema.name": schema.__name__},
+                    },
+                )
+            else:
+                response = await structured_model.ainvoke(messages)
+            if isinstance(response, dict):
+                record_model_message(response.get("raw"))
+            else:
+                record_model_message(response)
             if isinstance(response, schema):
                 parsed = response
                 parsing_error = None
@@ -73,4 +95,3 @@ async def invoke_structured_with_retry(
     raise StructuredGenerationError(
         f"{schema.__name__} 连续 {max_attempts} 次生成失败：{errors[-1]}"
     )
-

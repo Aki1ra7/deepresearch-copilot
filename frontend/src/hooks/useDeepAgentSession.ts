@@ -8,6 +8,7 @@ import {
   uploadSessionFiles
 } from "../lib/api";
 import { WS_BASE_URL } from "../lib/config";
+import { isUserFacingError, taskError, toUserFacingError } from "../lib/errors";
 import { createThreadId, getStoredThreadId, storeThreadId } from "../lib/thread";
 import type {
   ConnectionState,
@@ -16,6 +17,7 @@ import type {
   SocketMessage,
   TaskRecord,
   TaskStatus,
+  UserFacingError,
   UploadedItem
 } from "../types";
 
@@ -41,6 +43,7 @@ export function useDeepAgentSession() {
   const [sessionPath, setSessionPath] = useState("");
   const [result, setResult] = useState("");
   const [lastError, setLastError] = useState("");
+  const [lastErrorDetail, setLastErrorDetail] = useState<UserFacingError | null>(null);
   const [lastPongAt, setLastPongAt] = useState("");
   const [isRunning, setIsRunning] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -76,8 +79,11 @@ export function useDeepAgentSession() {
     if (task.status === "succeeded") {
       setResult(task.result || "任务执行完成");
       setLastError("");
+      setLastErrorDetail(null);
     } else if (task.status === "failed") {
-      setLastError(task.error_message || "任务执行失败");
+      const userError = taskError(task);
+      setLastError(userError.message);
+      setLastErrorDetail(userError);
     } else if (task.status === "cancelled") {
       setResult((previous) => previous || "任务已取消");
     }
@@ -95,6 +101,7 @@ export function useDeepAgentSession() {
     setSessionPath("");
     setResult("");
     setLastError("");
+    setLastErrorDetail(null);
     setUploadedItems([]);
     uploadedNameSetRef.current.clear();
     setIsRunning(false);
@@ -131,6 +138,7 @@ export function useDeepAgentSession() {
         }
         setConnectionState("connected");
         setLastError("");
+        setLastErrorDetail(null);
         heartbeatTimerRef.current = window.setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
             socket.send("ping");
@@ -182,19 +190,42 @@ export function useDeepAgentSession() {
           }
 
           if (payload.event === "error") {
-            setLastError(payload.message);
+            const structured = payload.data.error;
+            const userError = isUserFacingError(structured)
+              ? structured
+              : toUserFacingError(payload.message, {
+                  code: "TASK_EXECUTION_FAILED",
+                  suggestion: "可以重新执行；若问题持续出现，请记录 Task ID。"
+                });
+            setLastError(userError.message);
+            setLastErrorDetail(userError);
             setIsRunning(false);
             setIsCancelling(false);
             setTaskStatus("failed");
           }
         } catch (error) {
-          setLastError(error instanceof Error ? error.message : "WebSocket 消息解析失败");
+          const userError = toUserFacingError(error, {
+            code: "WEBSOCKET_MESSAGE_INVALID",
+            message: "实时消息解析失败。",
+            suggestion: "请刷新页面重新建立连接。",
+            category: "connection"
+          });
+          setLastError(userError.message);
+          setLastErrorDetail(userError);
         }
       };
 
       socket.onerror = () => {
         if (!disposed && socketRef.current === socket) {
-          setLastError("WebSocket 连接异常，请确认后端服务已启动");
+          const userError: UserFacingError = {
+            code: "BACKEND_DISCONNECTED",
+            message: "实时连接中断，当前无法接收任务进度。",
+            suggestion: "请确认后端已启动；恢复后页面会自动重连。",
+            retryable: true,
+            category: "connection"
+          };
+          setLastError(userError.message);
+          setLastErrorDetail(userError);
         }
       };
 
@@ -252,7 +283,12 @@ export function useDeepAgentSession() {
         })
         .catch((error: unknown) => {
           if (!disposed) {
-            setLastError(error instanceof Error ? error.message : "任务状态刷新失败");
+            const userError = toUserFacingError(error, {
+              message: "任务状态刷新失败。",
+              suggestion: "请检查后端连接，恢复后系统会继续刷新。"
+            });
+            setLastError(userError.message);
+            setLastErrorDetail(userError);
           }
         });
     };
@@ -271,12 +307,16 @@ export function useDeepAgentSession() {
     }
 
     refreshFiles().catch((error: unknown) => {
-      setLastError(error instanceof Error ? error.message : "文件列表刷新失败");
+      const userError = toUserFacingError(error, { message: "输出文件列表刷新失败。" });
+      setLastError(userError.message);
+      setLastErrorDetail(userError);
     });
 
     const timer = window.setInterval(() => {
       refreshFiles().catch((error: unknown) => {
-        setLastError(error instanceof Error ? error.message : "文件列表刷新失败");
+        const userError = toUserFacingError(error, { message: "输出文件列表刷新失败。" });
+        setLastError(userError.message);
+        setLastErrorDetail(userError);
       });
     }, isRunning ? 2500 : 6000);
 
@@ -284,20 +324,23 @@ export function useDeepAgentSession() {
   }, [isRunning, refreshFiles, sessionPath]);
 
   const submitTask = useCallback(
-    async (query: string) => {
+    async (query: string, targetThreadId?: string) => {
       const cleanQuery = query.trim();
       if (!cleanQuery) {
         throw new Error("请输入研搜任务");
       }
+
+      const nextThreadId = targetThreadId || threadId;
 
       setIsRunning(true);
       setIsCancelling(false);
       setEvents([]);
       setResult("");
       setLastError("");
+      setLastErrorDetail(null);
       setTaskStatus("queued");
       try {
-        const response = await startTask(cleanQuery, threadId);
+        const response = await startTask(cleanQuery, nextThreadId);
         applyTaskRecord(response);
         if (response.thread_id && response.thread_id !== threadId) {
           storeThreadId(response.thread_id);
@@ -320,6 +363,7 @@ export function useDeepAgentSession() {
 
     setIsCancelling(true);
     setLastError("");
+    setLastErrorDetail(null);
     try {
       const response = await cancelTask(taskId);
       applyTaskRecord(response);
@@ -352,6 +396,7 @@ export function useDeepAgentSession() {
 
       setIsUploading(true);
       setLastError("");
+      setLastErrorDetail(null);
       try {
         const response = await uploadSessionFiles(
           nextItems.map((item) => item.raw),
@@ -398,6 +443,7 @@ export function useDeepAgentSession() {
     isRunning,
     isUploading,
     lastError,
+    lastErrorDetail,
     lastPongAt,
     refreshFiles,
     resetSession,

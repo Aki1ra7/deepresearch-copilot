@@ -23,6 +23,7 @@ from app.reporting.evidence_ranker import (
     normalize_source_url,
     rank_and_deduplicate_evidence,
 )
+from app.quality.models import QualityReportRecord, QualitySeverity
 from app.research.models import ResearchPlanDraft
 from app.utils.word_converter import convert_md_to_pdf
 
@@ -201,6 +202,7 @@ def build_citation_report(
     plan: ResearchPlanDraft,
     evidence: list[EvidenceRecord],
     claims: list[ClaimRecord],
+    quality_report: QualityReportRecord | None = None,
 ) -> CitationReportResult:
     """Build the authoritative report and fail closed on broken citation links."""
 
@@ -225,6 +227,36 @@ def build_citation_report(
             f"{_neutralize_reserved_markers(subquestion.question)}（数据源：{sources}）"
         )
 
+    if quality_report is not None:
+        metrics = quality_report.metrics
+        lines.extend(
+            [
+                "",
+                "## 质量审查",
+                "",
+                f"- 综合分：**{quality_report.quality_score:.1f}/100**"
+                f"（{quality_report.grade.value} 级）",
+                f"- 质量门禁：{'通过' if quality_report.passed else '未通过，已降级风险结论'}",
+                f"- 引用覆盖率：{metrics.citation_coverage:.1%}",
+                f"- 数字证据匹配率：{metrics.numeric_grounding_rate:.1%}",
+                f"- 计划来源覆盖率：{metrics.source_coverage:.1%}",
+                f"- 平均证据可信度：{metrics.average_evidence_credibility:.3f}",
+            ]
+        )
+        if quality_report.issues:
+            lines.extend(["", "已识别问题：", ""])
+            for issue in quality_report.issues:
+                severity = {
+                    QualitySeverity.ERROR: "错误",
+                    QualitySeverity.WARNING: "警告",
+                    QualitySeverity.INFO: "提示",
+                }[issue.severity]
+                claim_note = f"（Claim `{issue.claim_id}`）" if issue.claim_id else ""
+                lines.append(
+                    f"- [{severity}] `{issue.code.value}`{claim_note}："
+                    f"{_neutralize_reserved_markers(issue.message)}"
+                )
+
     claim_numbers: dict[str, tuple[int, ...]] = {}
     for claim_type, section_title in CLAIM_SECTION_TITLES.items():
         typed_claims = [item for item in claims if item.claim_type == claim_type]
@@ -234,16 +266,16 @@ def build_citation_report(
         for claim in typed_claims:
             suffix, numbers = _citation_suffix(claim, ranking)
             claim_numbers[claim.claim_id] = numbers
-            status_note = (
-                " **（证据不足）**"
-                if claim.status == ClaimStatus.INSUFFICIENT_EVIDENCE
-                else ""
-            )
             citation_text = f" {suffix}" if suffix else ""
-            lines.append(
-                f"- {_neutralize_reserved_markers(claim.text)}"
-                f"{status_note}{citation_text}"
-            )
+            if claim.status == ClaimStatus.INSUFFICIENT_EVIDENCE:
+                lines.append(
+                    "- **证据不足，暂无法确认：**"
+                    f"{_neutralize_reserved_markers(claim.text)}{citation_text}"
+                )
+            else:
+                lines.append(
+                    f"- {_neutralize_reserved_markers(claim.text)}{citation_text}"
+                )
 
     lines.extend(["", "## 参考资料", ""])
     if not ranking.cited_items:
@@ -276,8 +308,9 @@ def _manifest_payload(
     *,
     task_id: str,
     result: CitationReportResult,
+    quality_report: QualityReportRecord | None,
 ) -> dict[str, object]:
-    return {
+    payload: dict[str, object] = {
         "task_id": task_id,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "validation": asdict(result.validation),
@@ -301,6 +334,17 @@ def _manifest_payload(
             for item in result.ranking.cited_items
         ],
     }
+    if quality_report is not None:
+        payload["quality"] = {
+            "report_id": quality_report.report_id,
+            "report_version": quality_report.report_version,
+            "quality_score": quality_report.quality_score,
+            "grade": quality_report.grade.value,
+            "passed": quality_report.passed,
+            "metrics": quality_report.metrics.model_dump(mode="json"),
+            "issue_count": len(quality_report.issues),
+        }
+    return payload
 
 
 def create_citation_report(
@@ -311,6 +355,7 @@ def create_citation_report(
     plan: ResearchPlanDraft,
     evidence: list[EvidenceRecord],
     claims: list[ClaimRecord],
+    quality_report: QualityReportRecord | None = None,
     include_pdf: bool = False,
 ) -> CitationReportResult:
     """Create Markdown/JSON artifacts and optionally a PDF after validation."""
@@ -321,6 +366,7 @@ def create_citation_report(
         plan=plan,
         evidence=evidence,
         claims=claims,
+        quality_report=quality_report,
     )
     session_dir.mkdir(parents=True, exist_ok=True)
     markdown_path = session_dir / "citation_report.md"
@@ -329,7 +375,11 @@ def create_citation_report(
     _atomic_write_text(
         manifest_path,
         json.dumps(
-            _manifest_payload(task_id=task_id, result=result),
+            _manifest_payload(
+                task_id=task_id,
+                result=result,
+                quality_report=quality_report,
+            ),
             ensure_ascii=False,
             indent=2,
         )

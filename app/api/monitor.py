@@ -13,6 +13,10 @@ from typing import Any, Optional
 from fastapi import WebSocket
 
 from app.api.context import get_task_context, get_thread_context
+from app.api.errors import classify_exception, redact_sensitive_text, sanitize_event_data
+from app.evaluation.telemetry import record_assistant_call, record_tool_call
+from app.observability import current_trace_context
+from app.quality.recovery import enforce_recovery_tool_budget
 
 
 class ToolMonitor:
@@ -48,13 +52,15 @@ class ToolMonitor:
         :param message: 面向前端展示的事件说明
         :param data: 附加结构化数据
         """
+        safe_message = redact_sensitive_text(message)
         payload = {
             "type": "monitor_event",
             "event": event_type,
-            "message": message,
-            "data": data or {},
+            "message": safe_message,
+            "data": sanitize_event_data(data or {}),
             "task_id": get_task_context(),
             "timestamp": datetime.datetime.now().isoformat(),
+            **current_trace_context(),
         }
 
         if self.websocket_manager:
@@ -75,7 +81,7 @@ class ToolMonitor:
                 pass
 
         # 控制台保底输出，便于无前端场景下观察执行过程
-        print(f"\n[Monitor:{event_type}] {message}")
+        print(f"\n[Monitor:{event_type}] {safe_message}")
 
     def _send_to_websocket(
         self,
@@ -106,6 +112,8 @@ class ToolMonitor:
         args: Optional[dict[str, Any]] = None,
     ) -> None:
         """报告开始执行某个工具"""
+        enforce_recovery_tool_budget(tool_name)
+        record_tool_call(tool_name)
         self._emit(
             "tool_start",
             f"开始执行工具: {tool_name}",
@@ -118,6 +126,7 @@ class ToolMonitor:
         args: Optional[dict[str, Any]] = None,
     ) -> None:
         """报告正在调用某个子智能体"""
+        record_assistant_call(assistant_name)
         self._emit(
             "assistant_call",
             f"正在调用助手: {assistant_name}",
@@ -131,6 +140,16 @@ class ToolMonitor:
     def report_task_cancelled(self) -> None:
         """报告任务已被用户取消"""
         self._emit("task_cancelled", "任务已取消")
+
+    def report_task_error(self, error: BaseException) -> None:
+        """只向前端发送稳定错误码与安全恢复建议，不发送原始异常。"""
+
+        public_error = classify_exception(error)
+        self._emit(
+            "error",
+            public_error.message,
+            {"error": public_error.model_dump()},
+        )
 
     def report_session_dir(self, path: str) -> None:
         """报告当前任务工作目录"""
@@ -215,6 +234,72 @@ class ToolMonitor:
                 "citation_count": citation_count,
                 "citation_coverage": citation_coverage,
                 "pdf_created": pdf_created,
+            },
+        )
+
+    def report_quality_review(
+        self,
+        *,
+        report_id: str,
+        quality_score: float,
+        grade: str,
+        passed: bool,
+        issue_count: int,
+        downgraded_claim_count: int,
+    ) -> None:
+        self._emit(
+            "quality_review_completed",
+            f"质量审查完成：{quality_score:.1f} 分（{grade} 级）",
+            {
+                "report_id": report_id,
+                "quality_score": quality_score,
+                "grade": grade,
+                "passed": passed,
+                "issue_count": issue_count,
+                "downgraded_claim_count": downgraded_claim_count,
+            },
+        )
+
+    def report_quality_judge(
+        self,
+        *,
+        cycle_index: int,
+        rule_passed: bool,
+        judge_passed: bool,
+        final_passed: bool,
+        judge_score: float,
+        recovery_requested: bool,
+    ) -> None:
+        self._emit(
+            "quality_judge_completed",
+            f"质量审查第 {cycle_index + 1} 轮完成："
+            f"{'通过' if final_passed else '未通过'}",
+            {
+                "cycle_index": cycle_index,
+                "rule_passed": rule_passed,
+                "judge_passed": judge_passed,
+                "final_passed": final_passed,
+                "judge_score": judge_score,
+                "recovery_requested": recovery_requested,
+            },
+        )
+
+    def report_quality_recovery(
+        self,
+        *,
+        status: str,
+        tool_call_count: int,
+        new_evidence_count: int,
+        error_message: str | None = None,
+    ) -> None:
+        self._emit(
+            "quality_recovery_completed",
+            f"一次性补检索{status}，新增 {new_evidence_count} 条证据",
+            {
+                "status": status,
+                "tool_call_count": tool_call_count,
+                "new_evidence_count": new_evidence_count,
+                "error_message": error_message,
             },
         )
 

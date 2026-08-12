@@ -15,6 +15,7 @@ from ragflow_sdk import RAGFlow
 from app.api.monitor import monitor
 from app.config import is_configured_value
 from app.ragflow.rag_config import _load_ragflow_env
+from app.observability import traced_tool
 
 @lru_cache(maxsize=1)
 def get_ragflow_client() -> RAGFlow:
@@ -29,6 +30,7 @@ def get_ragflow_client() -> RAGFlow:
 
 # @tool 会把函数签名和 docstring 暴露给 DeepAgents，模型据此决定是否调用以及如何填参
 @tool
+@traced_tool("get_assistant_list", category="knowledge_base")
 def get_assistant_list() -> str:
     """
     查询 RAGFlow 中有哪些聊天助手，以及每个助手关联了哪些知识库
@@ -61,6 +63,7 @@ def get_assistant_list() -> str:
 
 
 @tool
+@traced_tool("create_ask_delete", category="knowledge_base")
 def create_ask_delete(chat_name, question) -> str:
     """
     向某个 RAGFlow 聊天助手创建临时会话并完成一次提问

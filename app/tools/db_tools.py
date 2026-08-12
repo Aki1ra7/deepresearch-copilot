@@ -18,6 +18,7 @@ from app.evidence.capture import (
     EvidenceCaptureReport,
     capture_database_evidence,
 )
+from app.observability import traced_database, traced_tool
 from app.storage import get_db_config
 from app.tools.sql_guard import (
     SQLGuardSettings,
@@ -164,6 +165,8 @@ def _safe_database_error(error: Error, settings: SQLGuardSettings) -> str:
 
 
 @tool
+@traced_tool("list_sql_tables", category="database")
+@traced_database("SHOW")
 def list_sql_tables() -> str:
     """列出 SQL 白名单中且当前数据库实际存在的数据表。"""
 
@@ -187,6 +190,8 @@ def list_sql_tables() -> str:
 
 
 @tool
+@traced_tool("get_table_data", category="database")
+@traced_database("SELECT")
 def get_table_data(table_name: str) -> str:
     """安全预览白名单内指定表的数据，自动限制返回行数和输出长度。"""
 
@@ -224,6 +229,8 @@ def get_table_data(table_name: str) -> str:
 
 
 @tool
+@traced_tool("execute_sql_query", category="database")
+@traced_database("SELECT")
 def execute_sql_query(query: str) -> str:
     """执行单条只读 SELECT/SHOW；写操作、跨库、多语句和超量查询会被阻断。"""
 

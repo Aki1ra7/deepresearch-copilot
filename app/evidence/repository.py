@@ -535,3 +535,50 @@ class MySQLEvidenceRepository:
                 ids = [row["claim_id"] for row in rows]
                 citation_map = self._citations_for_claims(cursor, ids)
         return [_as_claim(row, citation_map[row["claim_id"]]) for row in rows]
+
+    def apply_claim_quality_updates(
+        self,
+        task_id: str,
+        updates: Sequence[tuple[str, ClaimStatus, float]],
+    ) -> list[ClaimRecord]:
+        """原子应用 M2-5 审查产生的 Claim 状态与置信度降级。"""
+
+        if not updates:
+            return self.list_claims(task_id, limit=200)
+        claim_ids = [claim_id for claim_id, _status, _score in updates]
+        if len(claim_ids) != len(set(claim_ids)):
+            raise EvidenceRepositoryError("Claim 质量更新包含重复 claim_id。")
+        if any(score < 0 or score > 1 for _claim_id, _status, score in updates):
+            raise EvidenceRepositoryError("Claim 质量更新的置信度必须位于 0 到 1。")
+
+        with self._connection() as connection:
+            with connection.cursor(dictionary=True) as cursor:
+                self._ensure_task(cursor, task_id)
+                placeholders = ", ".join(["%s"] * len(claim_ids))
+                cursor.execute(
+                    f"""
+                    SELECT claim_id FROM research_claims
+                    WHERE task_id = %s AND claim_id IN ({placeholders})
+                    """,
+                    (task_id, *claim_ids),
+                )
+                found = {row["claim_id"] for row in cursor.fetchall()}
+                missing = sorted(set(claim_ids) - found)
+                if missing:
+                    raise ClaimNotFoundError(
+                        "Claim 不存在或不属于当前任务：" + ", ".join(missing)
+                    )
+                cursor.executemany(
+                    """
+                    UPDATE research_claims
+                    SET claim_status = %s,
+                        confidence_score = %s,
+                        updated_at = UTC_TIMESTAMP(6)
+                    WHERE task_id = %s AND claim_id = %s
+                    """,
+                    [
+                        (status.value, score, task_id, claim_id)
+                        for claim_id, status, score in updates
+                    ],
+                )
+        return self.list_claims(task_id, limit=200)

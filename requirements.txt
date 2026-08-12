@@ -17,6 +17,11 @@ fastapi>=0.100.0            # 异步 Web 框架
 uvicorn[standard]>=0.20.0   # 服务器引擎 (含 WebSocket)
 python-multipart>=0.0.6     # 文件上传支持
 
+# --- 可观测性 (OpenTelemetry) ---
+opentelemetry-api==1.44.0   # Trace API 与上下文传播
+opentelemetry-sdk==1.44.0   # Span 处理器与自定义 MySQL Exporter
+prometheus-client==0.25.0   # /metrics、Counter、Gauge 与 Histogram
+
 # --- 数据库与存储 (Database) ---
 mysql-connector-python>=8.0.0  # MySQL 官方驱动，用于 mysql_tools
 sqlglot==30.13.0               # MySQL SQL AST 解析与只读安全校验

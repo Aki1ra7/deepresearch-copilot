@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 from app.api import server
+from app.observability import InMemoryPerformanceRepository, InMemoryTraceRepository
 from app.evidence import (
     CitationRecord,
     CitationRelationship,
@@ -59,6 +60,11 @@ class StubResearchRepository:
         return None
 
 
+class StubQualityRepository:
+    def initialize(self) -> None:
+        return None
+
+
 def test_evidence_and_claims_can_be_queried_by_task(monkeypatch) -> None:
     task_id = str(uuid.uuid4())
     evidence_id = str(uuid.uuid4())
@@ -101,6 +107,13 @@ def test_evidence_and_claims_can_be_queried_by_task(monkeypatch) -> None:
         StubEvidenceRepository(evidence, claim),
     )
     monkeypatch.setattr(server, "research_repository", StubResearchRepository())
+    monkeypatch.setattr(server, "quality_repository", StubQualityRepository())
+    monkeypatch.setattr(server, "trace_repository", InMemoryTraceRepository())
+    monkeypatch.setattr(
+        server,
+        "performance_repository",
+        InMemoryPerformanceRepository(),
+    )
 
     with TestClient(server.app) as client:
         evidence_response = client.get(
@@ -133,6 +146,13 @@ def test_evidence_api_returns_404_for_unknown_task(monkeypatch) -> None:
 
     monkeypatch.setattr(server, "evidence_repository", EmptyEvidenceRepository())
     monkeypatch.setattr(server, "research_repository", StubResearchRepository())
+    monkeypatch.setattr(server, "quality_repository", StubQualityRepository())
+    monkeypatch.setattr(server, "trace_repository", InMemoryTraceRepository())
+    monkeypatch.setattr(
+        server,
+        "performance_repository",
+        InMemoryPerformanceRepository(),
+    )
     with TestClient(server.app) as client:
         response = client.get(f"/api/tasks/{uuid.uuid4()}/evidence")
 

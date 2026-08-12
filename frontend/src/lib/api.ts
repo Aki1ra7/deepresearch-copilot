@@ -1,10 +1,17 @@
 import { API_BASE_URL } from "./config";
+import { ApiError, FALLBACK_ERROR, isUserFacingError } from "./errors";
 import type {
   CancelTaskResponse,
+  CitationReportManifest,
+  ClaimListResponse,
+  EvidenceListResponse,
   FileListResponse,
   TaskListResponse,
+  TaskPerformance,
   TaskRecord,
   TaskResponse,
+  TaskStatus,
+  TaskTraceSummary,
   UploadResponse
 } from "../types";
 
@@ -20,11 +27,20 @@ async function requestJson<T>(input: RequestInfo | URL, init?: RequestInit): Pro
     : await response.text();
 
   if (!response.ok) {
-    const message =
-      typeof payload === "object" && payload && "detail" in payload
-        ? String(payload.detail)
-        : `HTTP ${response.status}`;
-    throw new Error(message);
+    const structuredError =
+      typeof payload === "object" && payload && "error" in payload
+        ? payload.error
+        : null;
+    if (isUserFacingError(structuredError)) {
+      throw new ApiError(structuredError);
+    }
+    throw new ApiError({
+      ...FALLBACK_ERROR,
+      message:
+        typeof payload === "object" && payload && "detail" in payload
+          ? String(payload.detail)
+          : FALLBACK_ERROR.message
+    });
   }
 
   return payload as T;
@@ -53,11 +69,50 @@ export async function getTask(taskId: string): Promise<TaskRecord> {
   return requestJson<TaskRecord>(apiUrl(`/api/tasks/${encodeURIComponent(taskId)}`));
 }
 
-export async function listTasks(threadId: string, limit = 20): Promise<TaskListResponse> {
+export async function listTasks(
+  threadId?: string,
+  limit = 20,
+  status?: TaskStatus
+): Promise<TaskListResponse> {
   const url = new URL(apiUrl("/api/tasks"));
-  url.searchParams.set("thread_id", threadId);
+  if (threadId) {
+    url.searchParams.set("thread_id", threadId);
+  }
+  if (status) {
+    url.searchParams.set("status", status);
+  }
   url.searchParams.set("limit", String(limit));
   return requestJson<TaskListResponse>(url);
+}
+
+export async function getTaskPerformance(taskId: string): Promise<TaskPerformance> {
+  return requestJson<TaskPerformance>(
+    apiUrl(`/api/tasks/${encodeURIComponent(taskId)}/performance`)
+  );
+}
+
+export async function getTaskTrace(taskId: string): Promise<TaskTraceSummary> {
+  return requestJson<TaskTraceSummary>(
+    apiUrl(`/api/tasks/${encodeURIComponent(taskId)}/trace`)
+  );
+}
+
+export async function getTaskEvidence(taskId: string): Promise<EvidenceListResponse> {
+  const url = new URL(apiUrl(`/api/tasks/${encodeURIComponent(taskId)}/evidence`));
+  url.searchParams.set("limit", "200");
+  return requestJson<EvidenceListResponse>(url);
+}
+
+export async function getTaskClaims(taskId: string): Promise<ClaimListResponse> {
+  const url = new URL(apiUrl(`/api/tasks/${encodeURIComponent(taskId)}/claims`));
+  url.searchParams.set("limit", "200");
+  return requestJson<ClaimListResponse>(url);
+}
+
+export async function getCitationReport(taskId: string): Promise<CitationReportManifest> {
+  return requestJson<CitationReportManifest>(
+    apiUrl(`/api/tasks/${encodeURIComponent(taskId)}/citation-report`)
+  );
 }
 
 export async function uploadSessionFiles(

@@ -15,6 +15,7 @@ from tavily import TavilyClient
 
 from app.api.monitor import monitor
 from app.config import is_configured_value
+from app.observability import traced_tool
 from app.evidence.capture import capture_web_search_evidence
 
 load_dotenv()
@@ -34,6 +35,7 @@ def get_tavily_client() -> TavilyClient:
 
 # @tool 会把函数签名和 docstring 暴露给 DeepAgents，模型据此决定是否调用以及如何填参
 @tool
+@traced_tool("internet_search", category="web_search")
 def internet_search(
     query: str,
     topic: Literal["news", "finance", "general"] = "general",

@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from app.api.server import _collect_artifacts
 from app.evidence import MySQLEvidenceRepository
+from app.quality import MySQLQualityRepository
 from app.reporting import create_citation_report
 from app.research import MySQLResearchRepository
 from app.tasking import MySQLTaskRepository
@@ -32,6 +33,8 @@ def main() -> None:
     task_repository = MySQLTaskRepository()
     evidence_repository = MySQLEvidenceRepository()
     research_repository = MySQLResearchRepository()
+    quality_repository = MySQLQualityRepository()
+    quality_repository.initialize()
 
     task = task_repository.get_task(args.task_id)
     if task is None:
@@ -44,6 +47,7 @@ def main() -> None:
 
     evidence = evidence_repository.list_evidence(args.task_id, limit=200)
     claims = evidence_repository.list_claims(args.task_id, limit=200)
+    quality_report = quality_repository.get_latest_report(args.task_id)
     session_dir = (APP_ROOT / task.output_dir).resolve()
     if not session_dir.is_relative_to((APP_ROOT / "output").resolve()):
         raise SystemExit("任务输出目录越界")
@@ -55,6 +59,7 @@ def main() -> None:
         plan=plan.plan,
         evidence=evidence,
         claims=claims,
+        quality_report=quality_report,
         include_pdf=args.pdf,
     )
     task_repository.replace_artifacts(

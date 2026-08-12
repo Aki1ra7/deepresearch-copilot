@@ -15,10 +15,12 @@ from langchain_core.tools import tool
 
 from app.api.context import get_session_context
 from app.api.monitor import monitor
+from app.observability import traced_tool
 from app.utils.path_utils import resolve_path
 
 
 @tool
+@traced_tool("generate_markdown", category="artifact")
 def generate_markdown(
     content: Annotated[str, "要写入Markdown文档的文本内容"],
     filename: Annotated[str, "Markdown文档的文件名（不包含扩展名或包含.md）"],
@@ -68,23 +70,3 @@ def generate_markdown(
     except Exception as e:
         print(f"[MarkdownTool] 文件写入失败: {e}")
         return f"生成Markdown文件失败: {str(e)}"
-
-
-if __name__ == "__main__":
-    # 本地调试入口：直接运行本文件可验证 Markdown 写入和路径解析效果
-    def get_session_context():
-        return "./examples/test_docs"
-
-    test_content = "# 测试文档\n这是 Markdown 生成工具的本地测试内容"
-    test_filename = "测试文件"
-    test_path = "sub_dir"
-
-    print("===== 开始测试：Markdown 文件生成 =====")
-    result = generate_markdown.invoke(
-        {"content": test_content, "filename": test_filename, "path": test_path}
-    )
-
-    print(f"\n调用结果：{result}")
-    if "已成功生成" in result:
-        file_path = Path(result.split("'")[1])
-        print(f"验证结果：文件 {file_path} {'存在' if file_path.exists() else '不存在'}")

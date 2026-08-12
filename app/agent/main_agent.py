@@ -27,6 +27,8 @@ from app.api.context import (
     set_thread_context,
 )
 from app.api.monitor import monitor
+from app.evaluation.telemetry import record_model_message
+from app.observability import AgentTraceCallbackHandler, traced_operation
 
 # 文件类工具由主智能体直接掌握，负责读取上传附件和生成最终交付文档
 from app.tools.markdown_tools import generate_markdown
@@ -61,7 +63,7 @@ class AgentRunResult:
     session_dir: Path
 
 
-async def run_deep_agent(
+async def _run_deep_agent_inner(
     task_query: str,
     thread_id: str,
     task_id: str | None = None,
@@ -124,10 +126,13 @@ async def run_deep_agent(
     task_id_token = set_task_context(effective_task_id)
 
     # 前端拿到工作目录后，可以展示本次任务生成的 Markdown/PDF 等产物
-    monitor.report_session_dir(session_dir_str)
+    monitor.report_session_dir(relative_session_dir_str)
 
     # checkpointer 依赖 thread_id 区分会话记忆；同一 session_id 会复用同一条执行上下文
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {
+        "configurable": {"thread_id": thread_id},
+        "callbacks": [AgentTraceCallbackHandler()],
+    }
 
     # 工作环境指令是运行时动态补充的，约束模型只在当前会话目录读写文件
     path_instruction = f"""
@@ -156,6 +161,7 @@ async def run_deep_agent(
                 messages = state["messages"]
                 if messages and isinstance(messages, list):
                     last_msg = messages[-1]
+                    record_model_message(last_msg)
                     if node_name == "model":
                         if last_msg.tool_calls:
                             # DeepAgents 调用子智能体时，本质上会产生名为 task 的工具调用
@@ -182,8 +188,8 @@ async def run_deep_agent(
         monitor.report_task_cancelled()
         raise
     except Exception as e:
-        # 异步执行异常也走 monitor，保证前端能收到明确错误事件
-        monitor._emit("error", f"执行主智能发生异常信息：{str(e)}")
+        # 前端只接收稳定错误码、用户提示和恢复建议；原始异常保留在本地日志。
+        monitor.report_task_error(e)
         raise
     finally:
         # 任务结束后恢复 ContextVar，避免后续请求复用到本次会话目录或 thread_id
@@ -194,6 +200,21 @@ async def run_deep_agent(
         )
 
     return AgentRunResult(result_text=final_result, session_dir=session_dir)
+
+
+async def run_deep_agent(
+    task_query: str,
+    thread_id: str,
+    task_id: str | None = None,
+) -> AgentRunResult:
+    """记录主 Agent 每次执行（含补检索）的实际耗时与结果状态。"""
+
+    with traced_operation(
+        "agent.deep_research",
+        operation_type="agent",
+        attributes={"agent.name": "deep_research_agent"},
+    ):
+        return await _run_deep_agent_inner(task_query, thread_id, task_id)
 
 
 if __name__ == "__main__":

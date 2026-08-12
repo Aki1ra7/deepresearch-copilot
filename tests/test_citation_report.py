@@ -15,6 +15,8 @@ from app.evidence.models import (
     EvidenceSourceType,
 )
 from app.reporting.citation_report import build_citation_report, create_citation_report
+from app.quality import evaluate_research_quality
+from app.quality.models import QualityReportRecord
 from app.research.models import ResearchPlanDraft, ResearchSubQuestion
 
 
@@ -186,3 +188,35 @@ def test_report_writes_markdown_manifest_and_optional_pdf(tmp_path) -> None:
         "duplicate_evidence_count": 1,
     }
     assert {item["number"] for item in manifest["citations"]} == {1, 2}
+
+
+def test_report_embeds_m2_5_quality_summary_and_manifest(tmp_path) -> None:
+    evidence, claims = report_fixture()
+    evaluation = evaluate_research_quality(
+        plan=plan(),
+        evidence=evidence,
+        claims=claims,
+    )
+    quality = QualityReportRecord(
+        report_id="e03ab2be-4d7f-4a42-8102-600aa92b51b8",
+        task_id="task-report",
+        report_version=1,
+        created_at=NOW,
+        **evaluation.model_dump(),
+    )
+
+    report = create_citation_report(
+        session_dir=tmp_path,
+        task_id="task-report",
+        query="生成机器人经营分析报告",
+        plan=plan(),
+        evidence=evidence,
+        claims=claims,
+        quality_report=quality,
+    )
+
+    assert "## 质量审查" in report.markdown
+    assert f"{quality.quality_score:.1f}/100" in report.markdown
+    manifest = json.loads(report.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["quality"]["report_id"] == quality.report_id
+    assert manifest["quality"]["passed"] == quality.passed
